@@ -3,11 +3,15 @@ import { leerFiltros } from "@/lib/filtros";
 import { infoCuenta } from "@/lib/paises";
 import { Encabezado } from "@/components/encabezado";
 import { Agente, type DatosAuto } from "@/components/agente";
+import { ModoPrueba } from "@/components/agente-modo-prueba";
+
+// Países donde el agente crea en Effi (los demás solo pueden mostrar lo que harían, en modo Manual).
+const CREA = ["TIENDA_GT", "TIENDA_EC"];
 
 // 🤖 Agente de órdenes de venta, país por país (empieza por Guatemala). Por ahora vigila: muestra cada orden con
 // su remisión y su guía, y marca lo que falta o no cumple las reglas. Crear en Effi se activa más adelante.
 export default async function AgentePage({ searchParams }: PageProps<"/agente">) {
-  await exigirModulo("automatizacion");
+  const u = await exigirModulo("automatizacion");
   const sp = await searchParams;
   const f = leerFiltros({ ...sp, c: typeof sp.c === "string" ? sp.c : "TIENDA_GT" });
   const cuenta = f.cuentas?.[0] ?? "TIENDA_GT";
@@ -17,6 +21,7 @@ export default async function AgentePage({ searchParams }: PageProps<"/agente">)
     supabase.rpc("auto_lista", { p_cuenta: cuenta, p_dias: 3 }),
   ]);
   const pais = infoCuenta(cuenta);
+  const esOwner = u.rol === "owner";
 
   return (
     <>
@@ -39,6 +44,7 @@ export default async function AgentePage({ searchParams }: PageProps<"/agente">)
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {esOwner && config && !CREA.includes(cuenta) && <ModoPrueba cuenta={cuenta} encendido={false} />}
               <button disabled title="En prueba: todavía no se ejecuta nada en este país"
                 className="inline-flex items-center gap-2 rounded-full bg-green/40 px-5 py-2.5 text-sm font-bold text-black/70 cursor-not-allowed">
                 ▶ Ejecutar ahora
@@ -57,6 +63,12 @@ export default async function AgentePage({ searchParams }: PageProps<"/agente">)
         </div>
       ) : (
         <>
+          {esOwner && !CREA.includes(cuenta) && (
+            <div className="card p-4 mb-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+              <span>Modo Manual en prueba: el agente de {pais.nombre} muestra lo que haría, pero no crea nada en Effi.</span>
+              <ModoPrueba cuenta={cuenta} encendido />
+            </div>
+          )}
           {error && <p className="text-sm text-red mb-4">{error.message}</p>}
           {data && <Agente key={cuenta} cuenta={cuenta} datos={data as DatosAuto} />}
         </>
