@@ -8,6 +8,9 @@ verify_jwt = false
 [functions.auto-vigilancia]
 verify_jwt = false
 
+[functions.despachos]
+verify_jwt = false
+
 [functions.effi-sync]
 verify_jwt = false
 

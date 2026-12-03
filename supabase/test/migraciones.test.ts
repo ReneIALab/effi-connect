@@ -809,6 +809,61 @@ describe('migraciones de Supabase', () => {
       expect(anon.rows[0]!.a).toBe(false);
     });
   });
+  describe('despachos por bodega', () => {
+    const dueno = '00000000-0000-0000-0000-000000000001';
+    const sinAcceso = '00000000-0000-0000-0000-000000000002';
+    const conAcceso = '00000000-0000-0000-0000-000000000003'; // empleado con "automatizacion" en T_UNO
+    const rem = (extra: Record<string, unknown> = {}) => ({
+      id: '501', sucursal: '1', fecha_trans: '2099-01-01 15:00:00', cliente: '77', nombre_cliente: 'Cliente Prueba',
+      pais_cliente: '47', provincia_cliente: '500', nombre_provincia: 'Depto', ciudad_cliente: '9', nombre_ciudad: 'Ciudad',
+      direccion_cliente: 'Calle 1', total: '1000.00', pdte_cobro: '0.00', centro_costos: '1', vigente: '1', id_guia_transporte: null,
+      lista_detalles: [{ articulo: '3', descripcion: 'Crema', cantidad: '2.000' }], ...extra,
+    });
+    const tablero = (u: string) => como(u, () => db.query<{ t: any }>("select public.despachos_tablero('T_UNO') t")).then((r) => r.rows[0]!.t);
+    const generar = (u: string, remitente = 10, transp = 8) =>
+      como(u, () => db.query('select public.despachos_generar($1, 1, 501, $2, $3)', ['T_UNO', remitente, transp]));
+
+    it('solo el dueño activa Despachos', async () => {
+      await expect(como(conAcceso, () => db.query("select public.despachos_activar('T_UNO', '')"))).rejects.toThrow(/dueño/);
+      await expect(como(dueno, () => db.query("select public.despachos_activar('T_UNO', 'https://otro.com/x.csv')"))).rejects.toThrow(/Google/);
+      await como(dueno, () => db.query("select public.despachos_activar('T_UNO', 'https://docs.google.com/spreadsheets/d/e/x/pub?output=csv')"));
+      expect((await tablero(dueno)).config.url_inventario).toMatch(/^https:\/\/docs/);
+      expect((await tablero(conAcceso)).config.url_inventario).toBeNull();
+      expect(await tablero(sinAcceso)).toBeNull();
+    });
+
+    it('guarda remisiones e inventario y el tablero los muestra', async () => {
+      const resp = JSON.stringify([{ ok: true, data: [rem()] }]);
+      expect((await db.query<{ n: number }>("select public.despachos_ingest('T_UNO', $1::jsonb) n", [resp])).rows[0]!.n).toBe(1);
+      await db.query("select public.despachos_guardar_stock('T_UNO', $1::jsonb)", [JSON.stringify([
+        { bodega: 'NORTE', articulo: 3, nombre: 'Crema', stock: 4 }, { bodega: 'SUR', articulo: 3, nombre: 'Crema', stock: 0 }, { bodega: 'SUR', articulo: 'x', stock: 1 },
+      ])]);
+      const t = await tablero(conAcceso);
+      expect(t.remisiones).toHaveLength(1);
+      expect(t.remisiones[0].detalles).toEqual([{ articulo: 3, descripcion: 'Crema', cantidad: 2 }]);
+      expect(t.stock).toHaveLength(2);
+      await expect(como(conAcceso, () => db.query("select public.despachos_ingest('T_UNO', '[]'::jsonb)"))).rejects.toThrow(/permission denied/);
+    });
+
+    it('generar guía: valida reglas, no repite y guarda el resultado', async () => {
+      await db.query("select public.despachos_guardar_reglas('T_UNO', $1::jsonb)", [JSON.stringify({
+        bodegas: { '10': { nombre: 'Bodega Norte', columna: 'NORTE', guias: 5 } }, provincias: {},
+        transportes: { '8': { nombre: 'X', t_servicio: 1, t_forma_pago: 1, recaudo: false, guias: 5 } }, preferidas: {},
+      })]);
+      await expect(generar(sinAcceso)).rejects.toThrow(/Sin acceso/);
+      await expect(generar(conAcceso, 99)).rejects.toThrow(/bodega/);
+      await generar(conAcceso);
+      expect((await tablero(conAcceso)).remisiones[0].envio).toMatchObject({ estado: 'generando', remitente: 10, por: 'con@example.com' });
+      await expect(generar(conAcceso)).rejects.toThrow(/generando/);
+      await db.query("select public.despachos_resultado('T_UNO', 1, 501, true, '9001', 'https://x/pdf', 'ok', null)");
+      // Una nueva lectura de Effi (aún sin la guía) no borra el resultado del envío.
+      await db.query("select public.despachos_ingest('T_UNO', $1::jsonb)", [JSON.stringify([{ ok: true, data: [rem()] }])]);
+      const r = (await tablero(conAcceso)).remisiones[0];
+      expect(r.envio).toMatchObject({ estado: 'hecha', guia: '9001' });
+      await expect(generar(conAcceso)).rejects.toThrow(/ya tiene guía/);
+    });
+  });
+
   // Supabase carga "safeupdate" para la API: un UPDATE o DELETE sin WHERE falla en producción aunque aquí pase.
   it('ninguna función de public actualiza o borra sin WHERE', async () => {
     const r = await db.query<{ proname: string; prosrc: string }>(`
