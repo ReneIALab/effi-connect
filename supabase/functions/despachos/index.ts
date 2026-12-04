@@ -115,18 +115,24 @@ async function refrescar(solo: string | null, forzarInventario: boolean, todo: b
     const dia = (ms: number) => new Date(ms).toISOString().slice(0, 10);
     let columnas: string[] | null = null;
 
-    // 1. Inventario.
+    // Las reglas se recalculan cada 6 horas, o cada 15 minutos si ninguna bodega quedó unida a una columna de la hoja.
+    const sinBodegas = !Object.values((cfg.reglas?.bodegas ?? {}) as Record<string, Json>).some((b) => b.columna);
+    const edadReglas = cfg.reglas_en ? Date.now() - Date.parse(cfg.reglas_en) : Infinity;
+    const tocaReglas = todo || edadReglas > (sinBodegas ? 15 * 60_000 : REGLAS_HORAS * 3_600_000);
+
+    // 1. Inventario (también cuando tocan reglas, para tener las columnas de la hoja tal como están).
     const viejo = !cfg.inventario_en || Date.now() - Date.parse(cfg.inventario_en) > INVENTARIO_MIN * 60_000;
-    if (cfg.url_inventario && (viejo || forzarInventario || todo)) {
+    if (cfg.url_inventario && (viejo || forzarInventario || todo || tocaReglas)) {
       try { const inv = await cargarInventario(cuenta, cfg.url_inventario); columnas = inv.bodegas; r.inventario = inv; }
       catch (e) { r.inventario = String(e); await rpc('despachos_error', { p_cuenta: cuenta, p_tipo: 'inventario', p_error: String(e).replace(/^Error: /, '') }); }
     }
 
-    // 2. Reglas (cada 6 horas).
-    if (todo || !cfg.reglas_en || Date.now() - Date.parse(cfg.reglas_en) > REGLAS_HORAS * 3_600_000) {
+    // 2. Reglas.
+    if (tocaReglas) {
       try {
         if (!columnas) {
-          const filas: { bodega: string }[] = await sb(`despachos_stock?cuenta=eq.${cuenta}&select=bodega&limit=50`);
+          // Sin hoja nueva: las columnas guardadas (todas las filas, no solo las primeras, que son de una sola bodega).
+          const filas: { bodega: string }[] = await sb(`despachos_stock?cuenta=eq.${cuenta}&select=bodega&limit=10000`);
           columnas = [...new Set(filas.map((f) => f.bodega))];
         }
         const paginas = await api.todas('guia_transporte', { desde: dia(hoy - DIAS_REGLAS * DAY_MS), hasta: dia(hoy + DAY_MS), vigente: 1 }, 25);
