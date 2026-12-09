@@ -864,6 +864,46 @@ describe('migraciones de Supabase', () => {
     });
   });
 
+  describe('ventas por artículo', () => {
+    const dueno = '00000000-0000-0000-0000-000000000001';
+    const conAcceso = '00000000-0000-0000-0000-000000000003'; // sin "resumen" en T_UNO
+    const rem = (id: string, detalles: unknown[], extra: Record<string, unknown> = {}) => ({
+      id, sucursal: '1', fecha_trans: '2099-01-02 15:00:00', nombre_cliente: 'Cliente', nombre_ciudad: 'Ciudad', nombre_provincia: 'Depto',
+      name_venta_ecommerce: '#EC1', total: '1000.00', vigente: '1', lista_detalles: detalles, ...extra,
+    });
+    const tablero = (u: string) =>
+      como(u, () => db.query<{ t: any }>("select public.ventas_tablero('T_UNO', '2099-01-01', '2099-01-31') t")).then((r) => r.rows[0]!.t);
+
+    it('guarda ventas y tipos y separa combos, individuales y flete', async () => {
+      const pag = JSON.stringify([{ ok: true, data: [
+        rem('701', [{ articulo: '235', descripcion: 'Combo Full', cantidad: '1.000' }, { articulo: '27', descripcion: 'Flete', cantidad: '1.000' }]),
+        rem('702', [{ articulo: '3', descripcion: 'Crema', cantidad: '2.000' }, { articulo: '3', descripcion: 'Crema', cantidad: '1.000' }]),
+        rem('703', [{ articulo: '3', descripcion: 'Crema', cantidad: '5.000' }], { vigente: '0' }),
+      ] }]);
+      expect((await db.query<{ n: number }>("select public.ventas_ingest('T_UNO', $1::jsonb, true) n", [pag])).rows[0]!.n).toBe(3);
+      expect((await db.query<{ n: number }>("select public.ventas_articulos_faltan('T_UNO') n")).rows[0]!.n).toBe(3);
+      await db.query("select public.ventas_guardar_articulos('T_UNO', $1::jsonb)", [JSON.stringify([{ ok: true, data: [
+        { id: '235', descripcion: 'COMBO FULL', tipo_articulo: 'Producto terminado combo' },
+        { id: '3', descripcion: 'CREMA', tipo_articulo: 'Producto terminado' },
+        { id: '27', descripcion: 'FLETE', tipo_articulo: 'Servicio' },
+      ] }])]);
+      expect((await db.query<{ n: number }>("select public.ventas_articulos_faltan('T_UNO') n")).rows[0]!.n).toBe(0);
+      const t = await tablero(dueno);
+      expect(t.totales).toMatchObject({ ventas: 2, unidades: 4, combos: 1, individuales: 3 });
+      expect(t.articulos.map((a: any) => [a.articulo, a.unidades, a.combo, a.ventas])).toEqual([[3, 3, false, 1], [235, 1, true, 1]]);
+      const v701 = t.ventas.find((v: any) => v.id === 701);
+      expect(v701.unidades).toBe(1);
+      expect(v701.lineas).toEqual([{ articulo: 235, descripcion: 'Combo Full', cantidad: 1, combo: true }]);
+      expect(t.estado.historia_en).not.toBeNull();
+    });
+
+    it('solo quien tiene Datos en la cuenta lo ve; la función de carga es solo del servidor', async () => {
+      expect(await tablero(conAcceso)).toBeNull();
+      await expect(como(conAcceso, () => db.query("select public.ventas_actualizar('T_UNO')"))).rejects.toThrow(/Sin acceso/);
+      await expect(como(dueno, () => db.query("select public.ventas_ingest('T_UNO', '[]'::jsonb)"))).rejects.toThrow(/permission denied/);
+    });
+  });
+
   // Supabase carga "safeupdate" para la API: un UPDATE o DELETE sin WHERE falla en producción aunque aquí pase.
   it('ninguna función de public actualiza o borra sin WHERE', async () => {
     const r = await db.query<{ proname: string; prosrc: string }>(`
