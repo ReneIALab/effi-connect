@@ -82,6 +82,20 @@ export function VentasArticulos({ cuenta, desde, hasta, inicial, limite }: { cue
             <Kpi etiqueta="Individuales" valor={entero(t.individuales)} nota="unidades" />
           </div>
 
+          {datos.valores && (
+            <Panel titulo="Valor de las ventas" detalle={`Solo remisiones de venta. Venta total = valor bruto + flete cobrado − descuentos + IVA.${datos.valores.sin_guia ? ` ${entero(datos.valores.sin_guia)} ventas aún sin guía (sin valor de flete).` : ""}`}>
+              <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
+                <Kpi etiqueta="Venta total" valor={dinero(datos.valores.total, cuenta)} acento />
+                <Kpi etiqueta="Valor bruto" valor={dinero(datos.valores.bruto, cuenta)} nota="productos, sin flete" />
+                <Kpi etiqueta="Valor IVA" valor={dinero(datos.valores.iva, cuenta)} />
+                <Kpi etiqueta="Descuentos" valor={dinero(datos.valores.descuento, cuenta)} />
+                <Kpi etiqueta="Valor flete" valor={dinero(datos.valores.flete, cuenta)} nota="lo que cobran las guías" />
+                <Kpi etiqueta="Flete cobrado" valor={dinero(datos.valores.flete_cobrado, cuenta)} nota="lo que pagó el cliente" />
+                <Kpi etiqueta="Asumido en flete" valor={dinero(datos.valores.flete_asumido, cuenta)} nota="guía menos lo cobrado" />
+              </div>
+            </Panel>
+          )}
+
           <input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar ítem, artículo, cliente, pedido o seller…"
             className="w-full sm:w-96 rounded-full border border-line bg-transparent px-4 py-2 text-sm" />
 

@@ -5,12 +5,16 @@ export type Venta = {
   sucursal: number; id: number; fecha: string; cliente: string | null; ciudad: string | null; pedido: string | null;
   vendedor: string | null; tienda: string | null; quien: string; // quien: la seller, "Shopify" u otra tienda
   total: number | null; unidades: number; lineas: LineaVenta[];
+  // Valores de la remisión: bruto sin flete, descuento, IVA, flete cobrado al cliente, flete de la guía y asumido.
+  bruto?: number; descuento?: number; iva?: number; flete_cobrado?: number; flete?: number | null; flete_asumido?: number | null;
 };
+export type Valores = { total: number; bruto: number; iva: number; descuento: number; flete_cobrado: number; flete: number; flete_asumido: number; sin_guia: number };
 export type VentasDeQuien = { quien: string; seller: boolean; ventas: number; valor: number; unidades: number };
 export type ArticuloVendido = { articulo: number; descripcion: string | null; combo: boolean; tipo: string | null; unidades: number; ventas: number };
 export type TableroVentas = {
   estado: { ventas_en: string | null; articulos_en: string | null; historia_en: string | null; error: string | null; error_en: string | null } | null;
   totales: { ventas: number; unidades: number; combos: number; individuales: number; valor: number };
+  valores?: Valores;
   vendedores: VentasDeQuien[];
   articulos: ArticuloVendido[];
   ventas: Venta[];
@@ -33,9 +37,9 @@ export function csvArticulos(a: ArticuloVendido[]) {
 
 // Una fila por artículo de cada venta.
 export function csvVentas(v: Venta[], fechaLocal: (iso: string) => string) {
-  const filas: unknown[][] = [["Remisión", "Fecha", "Pedido", "Vendió", "Cliente", "Ciudad", "Total venta", "Artículos de la venta", "Ítem", "Artículo", "Cantidad", "Tipo"]];
+  const filas: unknown[][] = [["Remisión", "Fecha", "Pedido", "Vendió", "Cliente", "Ciudad", "Total venta", "Valor bruto", "Descuentos", "IVA", "Flete cobrado", "Flete guía", "Flete asumido", "Artículos de la venta", "Ítem", "Artículo", "Cantidad", "Tipo"]];
   for (const x of v) {
-    const base = [x.id, fechaLocal(x.fecha), x.pedido, x.quien, x.cliente, x.ciudad, x.total, x.unidades];
+    const base = [x.id, fechaLocal(x.fecha), x.pedido, x.quien, x.cliente, x.ciudad, x.total, x.bruto, x.descuento, x.iva, x.flete_cobrado, x.flete, x.flete_asumido, x.unidades];
     if (!x.lineas.length) filas.push([...base, "", "", "", ""]);
     for (const l of x.lineas) filas.push([...base, l.articulo, l.descripcion, l.cantidad, tipoTexto(l.combo)]);
   }
