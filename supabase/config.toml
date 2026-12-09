@@ -39,6 +39,9 @@ verify_jwt = false
 [functions.registro]
 verify_jwt = false
 
+[functions.ventas]
+verify_jwt = false
+
 [functions.trm-diaria]
 verify_jwt = false
 
