@@ -909,6 +909,22 @@ describe('migraciones de Supabase', () => {
       expect(await db.query('select 1 from public.ventas_articulos where articulo = 900')).toMatchObject({ rows: [] });
     });
 
+    it('cada venta dice quién vendió: la seller, Shopify o sin vendedor', async () => {
+      const pag = JSON.stringify([{ ok: true, data: [
+        rem('705', [{ articulo: '3', descripcion: 'Crema', cantidad: '4.000' }], { nombre_vendedor: 'Laura Salazar', name_venta_ecommerce: null, total: '5000.00' }),
+        rem('706', [{ articulo: '3', descripcion: 'Crema', cantidad: '1.000' }], { nombre_ecommerce: 'René Chardon Shopify - Effi' }),
+      ] }]);
+      await db.query("select public.ventas_ingest('T_UNO', $1::jsonb)", [pag]);
+      const t = await tablero(dueno);
+      const v = Object.fromEntries(t.ventas.map((x: any) => [x.id, [x.vendedor, x.quien]]));
+      expect(v[705]).toEqual(['Laura Salazar', 'Laura Salazar']);
+      expect(v[706]).toEqual([null, 'Shopify']);
+      expect(v[701]).toEqual([null, 'Sin vendedor']);
+      const q = Object.fromEntries(t.vendedores.map((x: any) => [x.quien, [x.seller, x.ventas, Number(x.unidades)]]));
+      expect(q['Laura Salazar']).toEqual([true, 1, 4]);
+      expect(q['Shopify']).toEqual([false, 1, 1]);
+    });
+
     it('solo quien tiene Datos en la cuenta lo ve; la función de carga es solo del servidor', async () => {
       expect(await tablero(conAcceso)).toBeNull();
       await expect(como(conAcceso, () => db.query("select public.ventas_actualizar('T_UNO')"))).rejects.toThrow(/Sin acceso/);
