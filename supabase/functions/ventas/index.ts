@@ -85,16 +85,24 @@ async function refrescar(solo: string | null) {
       r.remisiones = { dias, filas: n };
 
       // 2. Artículos: cada 6 horas o si hay ventas con artículos sin tipo.
-      const faltan = !viejo(estado?.articulos_en, ARTICULOS_HORAS) &&
+      // (Si faltan tipos, a lo sumo una vez por hora.)
+      const faltan = !viejo(estado?.articulos_en, ARTICULOS_HORAS) && viejo(estado?.articulos_en, 1) &&
         (await sb(`rpc/ventas_articulos_faltan`, { method: 'POST', body: JSON.stringify({ p_cuenta: c.slug }) })) > 0;
       if (viejo(estado?.articulos_en, ARTICULOS_HORAS) || faltan) {
         let m = 0;
-        for (let p = 1, total = 1; p <= total && p <= 30; p++) {
-          const pg = await api.pagina('articulo', { por_pagina: 100, pagina: p });
-          total = pg.paginas;
-          m += await rpc('ventas_guardar_articulos', `{"p_cuenta":${JSON.stringify(c.slug)},"p_paginas":[${pg.raw}]}`);
+        try {
+          for (let p = 1, total = 1; p <= total && p <= 30; p++) {
+            const pg = await api.pagina('articulo', { por_pagina: 100, pagina: p });
+            total = pg.paginas;
+            m += await rpc('ventas_guardar_articulos', `{"p_cuenta":${JSON.stringify(c.slug)},"p_paginas":[${pg.raw}]}`);
+          }
+          r.articulos = m;
+        } catch (e) {
+          // La API key no puede leer artículos: se usan los tipos ya guardados y el nombre. Se reintenta en 6 horas.
+          if (!/HTTP 403/.test(String(e))) throw e;
+          await rpc('ventas_guardar_articulos', { p_cuenta: c.slug, p_paginas: [] });
+          r.articulos = 'sin permiso (403)';
         }
-        r.articulos = m;
       }
     } catch (e) {
       r.error = String(e);
