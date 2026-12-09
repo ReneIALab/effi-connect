@@ -8,7 +8,8 @@ export type Venta = {
   // Valores de la remisión: bruto sin flete, descuento, IVA, flete cobrado al cliente, flete de la guía y asumido.
   bruto?: number; descuento?: number; iva?: number; flete_cobrado?: number; flete?: number | null; flete_asumido?: number | null;
 };
-export type Valores = { total: number; bruto: number; iva: number; descuento: number; flete_cobrado: number; flete: number; flete_asumido: number; sin_guia: number };
+export type Valores = { total: number; bruto: number; iva: number; descuento: number; flete_cobrado: number; flete: number; flete_asumido: number; sin_guia: number;
+  devoluciones?: number; devoluciones_iva?: number; devoluciones_n?: number };
 export type VentasDeQuien = { quien: string; seller: boolean; ventas: number; valor: number; unidades: number };
 export type ArticuloVendido = { articulo: number; descripcion: string | null; combo: boolean; tipo: string | null; unidades: number; ventas: number };
 export type TableroVentas = {
