@@ -925,6 +925,23 @@ describe('migraciones de Supabase', () => {
       expect(q['Shopify']).toEqual([false, 1, 1]);
     });
 
+    it('discrimina el valor: bruto sin flete, IVA, descuentos, flete cobrado, de la guía y asumido', async () => {
+      await db.query("delete from public.ventas_remisiones where cuenta = 'T_UNO'");
+      const pag = JSON.stringify([{ ok: true, data: [
+        rem('801', [{ articulo: '3', descripcion: 'Crema', cantidad: '2.000', p_venta: '50000' }, { articulo: '27', descripcion: 'Flete', cantidad: '1.000', p_venta: '17500' }],
+          { bruto: '117500', descuento: '10000', impuestos: '19000', total: '126500', valor_flete_guia: '25000' }),
+        rem('802', [{ articulo: '3', descripcion: 'Crema', cantidad: '1.000', p_venta: '50000' }, { articulo: '99', descripcion: 'FLETE- Effi', cantidad: '1.000', p_venta: '13000' }],
+          { bruto: '63000', descuento: '0', impuestos: '9500', total: '72500', valor_flete_guia: '9000' }),
+        rem('803', [{ articulo: '3', descripcion: 'Crema', cantidad: '1.000', p_venta: '50000' }], { bruto: '50000', descuento: '0', impuestos: '9500', total: '59500' }),
+      ] }]);
+      await db.query("select public.ventas_ingest('T_UNO', $1::jsonb)", [pag]);
+      const t = await tablero(dueno);
+      const n = (o: any) => Object.fromEntries(Object.entries(o).map(([k, x]) => [k, Number(x)]));
+      expect(n(t.valores)).toEqual({ total: 258500, bruto: 200000, iva: 38000, descuento: 10000, flete_cobrado: 30500, flete: 34000, flete_asumido: 7500, sin_guia: 1 });
+      const v801 = t.ventas.find((x: any) => x.id === 801);
+      expect([v801.bruto, v801.flete_cobrado, v801.flete, v801.flete_asumido].map(Number)).toEqual([100000, 17500, 25000, 7500]);
+    });
+
     it('solo quien tiene Datos en la cuenta lo ve; la función de carga es solo del servidor', async () => {
       expect(await tablero(conAcceso)).toBeNull();
       await expect(como(conAcceso, () => db.query("select public.ventas_actualizar('T_UNO')"))).rejects.toThrow(/Sin acceso/);
