@@ -937,7 +937,15 @@ describe('migraciones de Supabase', () => {
       await db.query("select public.ventas_ingest('T_UNO', $1::jsonb)", [pag]);
       const t = await tablero(dueno);
       const n = (o: any) => Object.fromEntries(Object.entries(o).map(([k, x]) => [k, Number(x)]));
-      expect(n(t.valores)).toEqual({ total: 258500, bruto: 200000, iva: 38000, descuento: 10000, flete_cobrado: 30500, flete: 34000, flete_asumido: 7500, sin_guia: 1 });
+      expect(n(t.valores)).toMatchObject({ total: 258500, bruto: 200000, iva: 38000, descuento: 10000, flete_cobrado: 30500, flete: 34000, flete_asumido: 7500, sin_guia: 1,
+        devoluciones: 0, devoluciones_n: 0 });
+      // Devolución de 59500 con 9500 de IVA (y una anulada que no cuenta).
+      await db.query("select public.ventas_devoluciones_ingest('T_UNO', $1::jsonb)", [JSON.stringify([{ ok: true, data: [
+        { id: '9', sucursal: '1', fecha_trans: '2099-01-03 10:00:00', sucursal_remision_v: '1', id_remision_v: '803', total: '59500', impuestos: '9500', vigente: '1' },
+        { id: '10', sucursal: '1', fecha_trans: '2099-01-03 10:00:00', total: '1000', impuestos: '0', vigente: '0' },
+      ] }])]);
+      const t2 = await tablero(dueno);
+      expect(n(t2.valores)).toMatchObject({ devoluciones: 59500, devoluciones_iva: 9500, devoluciones_n: 1 });
       const v801 = t.ventas.find((x: any) => x.id === 801);
       expect([v801.bruto, v801.flete_cobrado, v801.flete, v801.flete_asumido].map(Number)).toEqual([100000, 17500, 25000, 7500]);
     });
