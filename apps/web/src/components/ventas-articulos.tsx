@@ -92,6 +92,7 @@ export function VentasArticulos({ cuenta, desde, hasta, inicial, limite }: { cue
                 <Kpi etiqueta="Valor flete" valor={dinero(datos.valores.flete, cuenta)} nota="lo que cobran las guías" />
                 <Kpi etiqueta="Flete cobrado" valor={dinero(datos.valores.flete_cobrado, cuenta)} nota="lo que pagó el cliente" />
                 <Kpi etiqueta="Asumido en flete" valor={dinero(datos.valores.flete_asumido, cuenta)} nota="guía menos lo cobrado" />
+                <Kpi etiqueta="Devoluciones" valor={dinero(datos.valores.devoluciones ?? 0, cuenta)} nota={`${entero(datos.valores.devoluciones_n ?? 0)} devoluciones, con IVA`} />
               </div>
             </Panel>
           )}
