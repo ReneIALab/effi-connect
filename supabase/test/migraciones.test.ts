@@ -897,6 +897,18 @@ describe('migraciones de Supabase', () => {
       expect(t.estado.historia_en).not.toBeNull();
     });
 
+    it('sin tipo guardado, combo/kit/pack en el nombre cuenta como combo', async () => {
+      const pag = JSON.stringify([{ ok: true, data: [
+        rem('704', [{ articulo: '900', descripcion: 'Kit Nuevo Navidad', cantidad: '2.000' }, { articulo: '901', descripcion: 'Shampoo Nuevo', cantidad: '1.000' }]),
+      ] }]);
+      await db.query("select public.ventas_ingest('T_UNO', $1::jsonb)", [pag]);
+      const t = await tablero(dueno);
+      const a = Object.fromEntries(t.articulos.map((x: any) => [x.articulo, [x.combo, x.tipo]]));
+      expect(a[900]).toEqual([true, 'Combo (por el nombre)']);
+      expect(a[901]).toEqual([false, null]);
+      expect(await db.query('select 1 from public.ventas_articulos where articulo = 900')).toMatchObject({ rows: [] });
+    });
+
     it('solo quien tiene Datos en la cuenta lo ve; la función de carga es solo del servidor', async () => {
       expect(await tablero(conAcceso)).toBeNull();
       await expect(como(conAcceso, () => db.query("select public.ventas_actualizar('T_UNO')"))).rejects.toThrow(/Sin acceso/);
