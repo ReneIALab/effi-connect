@@ -17,6 +17,14 @@ function Tipo({ combo }: { combo: boolean }) {
   );
 }
 
+function Quien({ quien, seller }: { quien: string; seller: boolean }) {
+  return (
+    <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${seller ? "bg-green/15 text-green" : "bg-tint/10 text-muted"}`}>
+      {seller ? "👤 " : ""}{quien}
+    </span>
+  );
+}
+
 function bajar(nombre: string, texto: string) {
   const url = URL.createObjectURL(new Blob([texto], { type: "text/csv;charset=utf-8" }));
   const a = document.createElement("a");
@@ -74,8 +82,26 @@ export function VentasArticulos({ cuenta, desde, hasta, inicial, limite }: { cue
             <Kpi etiqueta="Individuales" valor={entero(t.individuales)} nota="unidades" />
           </div>
 
-          <input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar ítem, artículo, cliente o pedido…"
+          <input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar ítem, artículo, cliente, pedido o seller…"
             className="w-full sm:w-96 rounded-full border border-line bg-transparent px-4 py-2 text-sm" />
+
+          {datos.vendedores?.length > 0 && (
+            <Panel titulo="Quién vendió" detalle="Ventas de cada seller y de Shopify en el periodo. Toca una para ver solo sus ventas.">
+              <TablaScroll>
+                <thead><tr><th>Vendió</th><th className="text-right">Ventas</th><th className="text-right">Artículos</th><th className="text-right">Valor</th></tr></thead>
+                <tbody>
+                  {datos.vendedores.map((q) => (
+                    <tr key={q.quien} onClick={() => setBuscar(buscar === q.quien ? "" : q.quien)} className={`cursor-pointer hover:bg-tint/5 ${buscar === q.quien ? "bg-tint/5" : ""}`}>
+                      <td><Quien quien={q.quien} seller={q.seller} /></td>
+                      <td className="num text-right font-semibold">{entero(q.ventas)}</td>
+                      <td className="num text-right">{entero(q.unidades)}</td>
+                      <td className="num text-right">{dinero(q.valor, cuenta)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </TablaScroll>
+            </Panel>
+          )}
 
           <Panel titulo="Artículos vendidos" detalle="Unidades de cada artículo en el periodo, de más a menos."
             accion={<button onClick={() => bajar(`articulos-${desde}-a-${hasta}.csv`, csvArticulos(articulos))} className="text-sm font-semibold text-blue hover:underline">⬇ Descargar</button>}>
@@ -107,7 +133,7 @@ export function VentasArticulos({ cuenta, desde, hasta, inicial, limite }: { cue
             accion={<button onClick={() => bajar(`ventas-${desde}-a-${hasta}.csv`, csvVentas(ventas, fechaHora))} className="text-sm font-semibold text-blue hover:underline">⬇ Descargar</button>}>
             {ventas.length ? (
               <TablaScroll>
-                <thead><tr><th>Remisión</th><th>Fecha</th><th>Cliente</th><th className="text-right">Artículos</th><th>Productos</th><th className="text-right">Total</th></tr></thead>
+                <thead><tr><th>Remisión</th><th>Fecha</th><th>Vendió</th><th>Cliente</th><th className="text-right">Artículos</th><th>Productos</th><th className="text-right">Total</th></tr></thead>
                 <tbody>
                   {ventas.map((v) => {
                     const k = `${v.sucursal}-${v.id}`;
@@ -117,6 +143,7 @@ export function VentasArticulos({ cuenta, desde, hasta, inicial, limite }: { cue
                         <tr onClick={() => setAbierta((a) => ({ ...a, [k]: !abrir }))} className="cursor-pointer hover:bg-tint/5">
                           <td className="num">{abrir ? "▾" : "▸"} {v.id}<div className="text-xs text-muted">{v.pedido}</div></td>
                           <td className="text-sm">{fechaHora(v.fecha)}</td>
+                          <td><Quien quien={v.quien} seller={!!v.vendedor} /></td>
                           <td>{v.cliente}<div className="text-xs text-muted">{v.ciudad}</div></td>
                           <td className="num text-right font-semibold">{entero(v.unidades)}</td>
                           <td className="text-sm max-w-[22rem] truncate">{v.lineas.map((l) => `${entero(l.cantidad)} × ${l.descripcion}`).join(" · ") || "—"}</td>
@@ -124,6 +151,7 @@ export function VentasArticulos({ cuenta, desde, hasta, inicial, limite }: { cue
                         </tr>
                         {abrir && v.lineas.map((l, i) => (
                           <tr key={`${k}-${i}`} className="bg-tint/[0.03] text-sm">
+                            <td></td>
                             <td></td>
                             <td className="num text-muted">Ítem {l.articulo}</td>
                             <td>{l.descripcion}</td>
