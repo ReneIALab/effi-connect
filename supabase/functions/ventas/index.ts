@@ -2,7 +2,7 @@
 //
 // POST /functions/v1/ventas?accion=refrescar[&cuenta=X]   (cabecera x-sync-token) ← cron cada 10 minutos o botón
 //   Por cada tienda activa: remisiones de los últimos 3 días; la primera vez 90 días y luego 30 días cada 6 horas
-//   (anulaciones y cambios). Los artículos (tipo) cada 6 horas o cuando aparece uno que no se conoce.
+//   (anulaciones y cambios), con las devoluciones de venta del mismo periodo. Los artículos (tipo) cada 6 horas o cuando aparece uno que no se conoce.
 // No escribe nada en Effi.
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
@@ -83,6 +83,20 @@ async function refrescar(solo: string | null) {
         n += await rpc('ventas_ingest', `{"p_cuenta":${JSON.stringify(c.slug)},"p_paginas":[${pg.raw}],"p_historia":${ultima && dias > DIAS_CORTO}}`);
       }
       r.remisiones = { dias, filas: n };
+
+      // 1b. Devoluciones de venta del mismo periodo . Sin permiso en Effi: se sigue sin ellas.
+      try {
+        let m = 0;
+        for (let p = 1, total = 1; p <= total && p <= 20; p++) {
+          const pg = await api.pagina('devolucion_v', { desde: dia(hoy - dias * DAY_MS), hasta: dia(hoy + DAY_MS), por_pagina: 100, pagina: p });
+          total = pg.paginas;
+          m += await rpc('ventas_devoluciones_ingest', `{"p_cuenta":${JSON.stringify(c.slug)},"p_paginas":[${pg.raw}]}`);
+        }
+        r.devoluciones = m;
+      } catch (e) {
+        if (!/HTTP 403/.test(String(e))) throw e;
+        r.devoluciones = 'sin permiso (403)';
+      }
 
       // 2. Artículos: cada 6 horas o si hay ventas con artículos sin tipo.
       // (Si faltan tipos, a lo sumo una vez por hora.)
