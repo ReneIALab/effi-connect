@@ -938,13 +938,20 @@ describe('migraciones de Supabase', () => {
       const t = await tablero(dueno);
       const n = (o: any) => Object.fromEntries(Object.entries(o).map(([k, x]) => [k, Number(x)]));
       expect(n(t.valores)).toMatchObject({ total: 258500, bruto: 200000, iva: 38000, descuento: 10000, flete_cobrado: 30500, flete: 34000, flete_asumido: 7500, sin_guia: 1,
-        devoluciones: 0, devoluciones_n: 0 });
+        devoluciones: 0, devoluciones_n: 0, neto: 186500 });
       // La remisión 803 trae una devolución de 59500 (valor devuelto con IVA).
       await db.query("select public.ventas_ingest('T_UNO', $1::jsonb)", [JSON.stringify([{ ok: true, data: [
         rem('803', [{ articulo: '3', descripcion: 'Crema', cantidad: '1.000', p_venta: '50000' }], { bruto: '50000', descuento: '0', impuestos: '9500', total: '59500', devolucion: '59500' }),
       ] }])]);
       const t2 = await tablero(dueno);
-      expect(n(t2.valores)).toMatchObject({ devoluciones: 59500, devoluciones_n: 1 });
+      expect(n(t2.valores)).toMatchObject({ devoluciones: 59500, devoluciones_n: 1, devolucion_productos: 50000, devolucion_flete: 0, neto: 136500 });
+      // Devolución parcial: la mitad de la 802 (36250 de 72500) devuelve la mitad de productos y flete cobrado.
+      await db.query("select public.ventas_ingest('T_UNO', $1::jsonb)", [JSON.stringify([{ ok: true, data: [
+        rem('802', [{ articulo: '3', descripcion: 'Crema', cantidad: '1.000', p_venta: '50000' }, { articulo: '99', descripcion: 'FLETE- Effi', cantidad: '1.000', p_venta: '13000' }],
+          { bruto: '63000', descuento: '0', impuestos: '9500', total: '72500', valor_flete_guia: '9000', devolucion: '36250' }),
+      ] }])]);
+      const t3 = await tablero(dueno);
+      expect(n(t3.valores)).toMatchObject({ devolucion_productos: 75000, devolucion_flete: 6500, neto: 105000 });
       expect(Number(t2.ventas.find((x: any) => x.id === 803).devolucion)).toBe(59500);
       const v801 = t.ventas.find((x: any) => x.id === 801);
       expect([v801.bruto, v801.flete_cobrado, v801.flete, v801.flete_asumido].map(Number)).toEqual([100000, 17500, 25000, 7500]);
