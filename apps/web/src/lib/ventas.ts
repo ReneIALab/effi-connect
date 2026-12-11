@@ -9,7 +9,7 @@ export type Venta = {
   bruto?: number; descuento?: number; iva?: number; flete_cobrado?: number; flete?: number | null; flete_asumido?: number | null; devolucion?: number;
 };
 export type Valores = { total: number; bruto: number; iva: number; descuento: number; flete_cobrado: number; flete: number; flete_asumido: number; sin_guia: number;
-  devoluciones?: number; devoluciones_n?: number; devolucion_productos?: number; devolucion_flete?: number; neto?: number };
+  devoluciones?: number; devoluciones_n?: number; devolucion_productos?: number; devolucion_flete?: number; flete_iva?: number; neto?: number };
 export type VentasDeQuien = { quien: string; seller: boolean; ventas: number; valor: number; unidades: number };
 export type ArticuloVendido = { articulo: number; descripcion: string | null; combo: boolean; tipo: string | null; unidades: number; ventas: number };
 export type TableroVentas = {
