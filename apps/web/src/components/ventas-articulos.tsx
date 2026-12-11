@@ -83,7 +83,7 @@ export function VentasArticulos({ cuenta, desde, hasta, inicial, limite }: { cue
           </div>
 
           {datos.valores && (
-            <Panel titulo="Valor de las ventas" detalle={`Solo remisiones de venta. Venta total = valor bruto + flete cobrado − descuentos + IVA. Valor neto = valor bruto − descuentos − devoluciones + flete cobrado − valor de las guías (sin IVA).${datos.valores.sin_guia ? ` ${entero(datos.valores.sin_guia)} ventas aún sin guía (sin valor de flete).` : ""}`}>
+            <Panel titulo="Valor de las ventas" detalle={`Solo remisiones de venta. Venta total = valor bruto + flete cobrado − descuentos + IVA. Valor neto = valor bruto − descuentos − devoluciones + flete cobrado sin IVA (19%) − valor de las guías.${datos.valores.sin_guia ? ` ${entero(datos.valores.sin_guia)} ventas aún sin guía (sin valor de flete).` : ""}`}>
               <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
                 {datos.valores.neto !== undefined && (
                   <Kpi etiqueta="Valor neto" valor={dinero(datos.valores.neto, cuenta)} acento nota="lo que queda, sin IVA" />
@@ -93,7 +93,7 @@ export function VentasArticulos({ cuenta, desde, hasta, inicial, limite }: { cue
                 <Kpi etiqueta="Valor IVA" valor={dinero(datos.valores.iva, cuenta)} />
                 <Kpi etiqueta="Descuentos" valor={dinero(datos.valores.descuento, cuenta)} />
                 <Kpi etiqueta="Valor flete" valor={dinero(datos.valores.flete, cuenta)} nota="lo que cobran las guías" />
-                <Kpi etiqueta="Flete cobrado" valor={dinero(datos.valores.flete_cobrado, cuenta)} nota="lo que pagó el cliente" />
+                <Kpi etiqueta="Flete cobrado" valor={dinero(datos.valores.flete_cobrado, cuenta)} nota={datos.valores.flete_iva !== undefined ? `lo que pagó el cliente · IVA 19%: ${dinero(datos.valores.flete_iva, cuenta)}` : "lo que pagó el cliente"} />
                 <Kpi etiqueta="Asumido en flete" valor={dinero(datos.valores.flete_asumido, cuenta)} nota="guía menos lo cobrado" />
                 <Kpi etiqueta="Devoluciones" valor={dinero(datos.valores.devoluciones ?? 0, cuenta)} nota={`${entero(datos.valores.devoluciones_n ?? 0)} remisiones con devolución, con IVA${datos.valores.devolucion_productos !== undefined ? ` · productos sin IVA ${dinero(datos.valores.devolucion_productos, cuenta)}` : ""}`} />
               </div>
